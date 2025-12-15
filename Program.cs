@@ -30,93 +30,135 @@ namespace compiler
 
             var results = pattern.Matches(contents); // stores all tokens found
 
-            int counter = 0;
+            int token_position = 0;
 
             Parsing parse = new Parsing();
 
-            Component parse_check = parse.ParseProgram(counter)
+            Component program = new Component("Program", 0, true, "");
+
+            Component parse_check = parse.ParseProgram(program, results, token_position,
+                                                       check_int, check_id);
+
+            Component.printChildren(program);
+
+            // Console.WriteLine(parse_check.info);
         }
     }
 
     class Component
     {
-        public int counter;
+        public string data;
+        public List<Component> children;
+        // Counter keeps track of position in code file when searching through tokens
+        public int token_position;
         public bool status;
         public string info;
 
-        public Component(int counter_value, bool status_code, string info_message)
+        public Component(string data_value, int token_position_value,
+                         bool status_code, string info_message)
         {
-            counter = counter_value;
+            data = data_value;
+            children = new List<Component>();
+            token_position = token_position_value;
             status = status_code;
             info = info_message;
+        }
+
+        public static void addChild(Component parent, Component child)
+        {
+            parent.children.Add(child);
+        }
+
+        // Function to print leaf nodes
+        public static void printChildren(Component node)
+        {
+            Console.Write(node.data + " -> ");
+            foreach (var child in node.children)
+            {
+                Console.Write(child.data + " ");
+                Console.WriteLine();
+            }
+
+            foreach (var child in node.children)
+            {
+                printChildren(child);
+            }
         }
     }
 
     class Parsing
     {
-        public Component ParseProgram(List<Match> tokens, int counter,
-                                      string check_int, string check_id)
+        public Component ParseProgram(Component program, MatchCollection tokens,
+                                      int token_position, string check_int,
+                                      string check_id)
         {
-            Component function = ParseFunc(tokens, counter, check_int, check_id);
+            Component function = ParseFunc(tokens, token_position, check_int, check_id);
+
+            Component.addChild(program, function);
 
             return function;
         }
 
-        public Component ParseFunc(List<Match> tokens, int counter, string check_int,
-                                   string check_id)
+        public Component ParseFunc(MatchCollection tokens, int token_position,
+                                   string check_int, string check_id)
         {
-            Component func = new Component(counter, true, "All good!");
+            Component func = new Component("", token_position, true, "All good!");
 
             Regex integer = new Regex(check_int);
 
-            if (!integer.IsMatch(tokens[counter].Value))
+            if (tokens[token_position].Value != "int")
             {
                 func.status = false;
                 func.info = "Function type is invalid!";
                 return func;
             }
 
-            counter++;
+            func.data += tokens[token_position].Value + " ";
+            token_position++;
 
             Regex id = new Regex(check_id);
 
-            if (!id.IsMatch(tokens[counter].Value))
+            if (!id.IsMatch(tokens[token_position].Value))
             {
                 func.status = false;
                 func.info = "Invalid ID!";
                 return func;
             }
 
-            counter++;
+            func.data += tokens[token_position].Value + " ";
+            ;
+            token_position++;
 
-            if (tokens[counter].Value != "(")
+            if (tokens[token_position].Value != "(")
             {
                 func.status = false;
-                func.info = "Invalid syntax!";
+                func.info = "Invalid syntax \"(\" !";
                 return func;
             }
 
-            counter++;
+            func.data += tokens[token_position].Value;
+            token_position++;
 
-            if (tokens[counter].Value != ")")
+            if (tokens[token_position].Value != ")")
             {
                 func.status = false;
-                func.info = "Invalid syntax!";
+                func.info = "Invalid syntax \")\" !";
                 return func;
             }
 
-            counter++;
+            func.data += tokens[token_position].Value;
+            token_position++;
 
-            if (tokens[counter].Value != "{")
+            if (tokens[token_position].Value != "{")
             {
                 func.status = false;
-                func.info = "Invalid syntax!";
+                func.info = "Invalid syntax \"{\" !";
                 return func;
             }
 
-            counter++;
+            token_position++;
 
-            Component statement = ParseStatement(tokens, counter, check_int);
+            Component statement = ParseStatement(tokens, token_position, check_int);
 
             if (!statement.status)
             {
@@ -125,75 +167,87 @@ namespace compiler
                 return func;
             }
 
-            counter = statement.counter;
+            token_position = statement.token_position;
 
-            if (tokens[counter].Value != "}")
+            Component.addChild(func, statement);
+
+            if (tokens[token_position].Value != "}")
             {
                 func.status = false;
-                func.info = "Invalid syntax!";
+                func.info = "Invalid syntax \"}\" !";
                 return func;
             }
 
-            counter++;
+            token_position++;
 
-            func.counter = counter;
+            func.token_position = token_position;
 
             return func;
         }
 
-        public Component ParseStatement(List<Match> tokens, int counter,
+        public Component ParseStatement(MatchCollection tokens, int token_position,
                                         string check_int)
         {
-            Component statement = new Component(counter, true, "All good!");
+            Component statement = new Component("", token_position, true, "All good!");
 
-            if (tokens[counter].Value != "return")
+            if (tokens[token_position].Value != "return")
             {
                 statement.status = false;
                 statement.info = "Invalid command!";
+                return statement;
             }
 
-            counter++;
+            statement.data += tokens[token_position].Value + " ";
+            token_position++;
 
-            Component expression = ParseExpression(tokens, counter, check_int);
+            Component expression = ParseExpression(tokens, token_position, check_int);
 
             if (!expression.status)
             {
                 statement.status = false;
                 statement.info = "Invalid expression, " + expression.info;
+                return statement;
             }
 
-            counter = expression.counter;
+            statement.data += tokens[token_position].Value;
+            token_position = expression.token_position;
 
-            if (tokens[counter].Value != ";")
+            Component.addChild(statement, expression);
+
+            if (tokens[token_position].Value != ";")
             {
                 statement.status = false;
-                statement.info = "Invalid syntax!";
+                statement.info = "Invalid syntax \";\" !";
+                return statement;
             }
 
-            counter++;
+            statement.data += tokens[token_position].Value;
+            token_position++;
 
-            statement.counter = counter;
+            statement.token_position = token_position;
 
             return statement;
         }
 
-        public Component ParseExpression(List<Match> tokens, int counter,
+        public Component ParseExpression(MatchCollection tokens, int token_position,
                                          string check_int)
         {
 
-            Component expression = new Component(counter, true, "All good!");
+            Component expression = new Component("", token_position, true, "All good!");
 
             Regex integer = new Regex(check_int);
 
-            if (!integer.IsMatch(tokens[counter].Value))
+            if (!integer.IsMatch(tokens[token_position].Value))
             {
                 expression.status = false;
                 expression.info = "Invalid type!";
+                return expression;
             }
 
-            counter++;
+            expression.data += tokens[token_position].Value;
+            token_position++;
 
-            expression.counter = counter;
+            expression.token_position = token_position;
 
             return expression;
         }
