@@ -1,0 +1,20 @@
+set pagination off
+set logging file gdb.output
+set logging on
+
+break 33 
+    command 1 
+    info locals
+    continue
+end
+
+break 206 
+    command 2 
+    info locals
+    continue
+end
+
+run
+
+set logging enabled off
+quit
