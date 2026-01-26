@@ -1,4 +1,0 @@
-#!/bin/bash
-cargo build
-echo "" > gdb.output 
-rust-gdb --command=rust_dbg_script --args target/debug/compiler tests/stage_1/valid/multi_digit.c
